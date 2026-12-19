@@ -20,4 +20,8 @@ export default async function (pool: Pool) {
     PRIMARY KEY (userId),
     CONSTRAINT FK_banned_users_users FOREIGN KEY (userId) REFERENCES users (userId) ON UPDATE CASCADE ON DELETE CASCADE
   )`);
+
+  await pool.query(
+    'ALTER TABLE characters ADD COLUMN IF NOT EXISTS metadata LONGTEXT COLLATE utf8mb4_bin DEFAULT JSON_OBJECT() NOT NULL CHECK (JSON_VALID(metadata)) AFTER statuses',
+  );
 }
