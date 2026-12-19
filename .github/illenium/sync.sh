@@ -43,6 +43,8 @@ fi
 mapfile -t queue < <(git show origin/illenium/meta:.github/illenium/patches | grep -v -e '^#' -e '^[[:space:]]*$')
 
 wt=$(mktemp -d)
+# Git for Windows needs a native path for the worktree.
+command -v cygpath >/dev/null && wt=$(cygpath -m "$wt")
 git worktree add --quiet --detach "$wt" "$base_sha"
 trap 'git worktree remove --force "$wt"' EXIT
 
