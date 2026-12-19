@@ -1,7 +1,7 @@
 import { OnPlayerLoaded } from '../player/events';
 
 SetConvarReplicated('inventory:framework', 'ox');
-SetConvarReplicated('inventory:trimplate ', 'false');
+SetConvarReplicated('inventory:trimplate', 'false');
 
 OnPlayerLoaded('ox_inventory', (player) => {
   exports.ox_inventory.setPlayerInventory({
