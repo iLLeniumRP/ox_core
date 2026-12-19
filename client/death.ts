@@ -1,8 +1,9 @@
 import { cache, requestAnimDict, sleep } from '@overextended/ox_lib/client';
 import { Vector3, Vector4 } from '@nativewrappers/fivem';
 import { OxPlayer } from 'player';
-import { DEATH_SYSTEM, DEBUG, HOSPITAL_BLIPS } from 'config';
+import { DEATH_SYSTEM, HOSPITAL_BLIPS } from 'config';
 import { LoadDataFile } from '../common';
+import { netEvent } from 'utils';
 
 const hospitals: Vector4[] = LoadDataFile('hospitals').map((vec: number[]) => {
   const hospital = Vector4.fromArray(vec);
@@ -27,6 +28,8 @@ const anims = [
 ];
 
 let playerIsDead = false;
+/** The death animation tick, set while the built-in death system is handling a death. */
+let deathTick: number | undefined;
 
 async function ClearDeath(tickId: number, bleedOut: boolean) {
   const anim = cache.vehicle ? anims[1] : anims[0];
@@ -75,7 +78,15 @@ async function ClearDeath(tickId: number, bleedOut: boolean) {
   emit('ox:playerRevived');
 }
 
-const bleedOutTime = DEBUG ? 100 : 1000;
+/** Ends the built-in death state, respawning at the nearest hospital if the player bled out. */
+function EndDeath(bleedOut: boolean) {
+  if (deathTick === undefined) return;
+
+  const tickId = deathTick;
+  deathTick = undefined;
+
+  ClearDeath(tickId, bleedOut);
+}
 
 async function OnPlayerDeath() {
   emitNet('ox:playerDeath');
@@ -89,18 +100,13 @@ async function OnPlayerDeath() {
 
   ShakeGameplayCam('DEATH_FAIL_IN_EFFECT_SHAKE', 1.0);
 
-  let bleedOut = 0;
-  const tickId = setTick(() => {
+  deathTick = setTick(() => {
     const anim = cache.vehicle ? anims[1] : anims[0];
 
     if (!IsEntityPlayingAnim(cache.ped, anim[0], anim[1], 3))
       TaskPlayAnim(cache.ped, anim[0], anim[1], 50.0, 8.0, -1, 1, 1.0, false, false, false);
 
     DisableFirstPersonCamThisFrame();
-
-    bleedOut++;
-
-    if (bleedOut > bleedOutTime) ClearDeath(tickId, true);
   });
 
   const coords = GetEntityCoords(cache.ped, true);
@@ -117,7 +123,13 @@ async function OnPlayerDeath() {
 
 AddStateBagChangeHandler('isDead', `player:${cache.serverId}`, async (_bagName: string, _key: string, value: any) => {
   playerIsDead = value;
+
+  // Revived by the server (OxPlayer.revive, txAdmin heal).
+  if (!value) EndDeath(false);
 });
+
+// The server decides when the player has bled out.
+netEvent('ox:bleedOut', () => EndDeath(true));
 
 function ResetDeathState() {
   emitNet('ox:playerRevived')
@@ -130,6 +142,8 @@ on('ox:playerLoaded', () => {
   const id: CitizenTimer = setInterval(() => {
     if (!OxPlayer.isLoaded) return clearInterval(id);
 
-    if (!playerIsDead && IsPedDeadOrDying(PlayerPedId(), true)) OnPlayerDeath();
+    // A character loaded as dead has isDead set but must still enter the death system.
+    if ((DEATH_SYSTEM ? deathTick === undefined : !playerIsDead) && IsPedDeadOrDying(PlayerPedId(), true))
+      OnPlayerDeath();
   }, 200);
 });
