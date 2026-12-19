@@ -30,6 +30,30 @@ import { Licenses } from './license';
 import { CHARACTER_SLOTS } from 'config';
 import locales from '../../common/locales';
 
+const MIN_DATE_OF_BIRTH = Date.UTC(1900, 0, 1);
+
+/**
+ * Validates new character data (usually sent by the client) against the characters table, returning it with trimmed
+ * names, or undefined if it is invalid.
+ */
+function ParseNewCharacter(input: NewCharacter): NewCharacter | undefined {
+  if (typeof input !== 'object' || input === null) return;
+
+  const { firstName, lastName, gender, date } = input as Partial<Record<keyof NewCharacter, unknown>>;
+
+  if (typeof firstName !== 'string' || typeof lastName !== 'string' || typeof gender !== 'string') return;
+
+  const data = { firstName: firstName.trim(), lastName: lastName.trim(), gender, date: Number(date) };
+
+  if (!data.firstName || data.firstName.length > 50 || !data.lastName || data.lastName.length > 50) return;
+
+  if (!data.gender || data.gender.length > 10) return;
+
+  if (!Number.isFinite(data.date) || data.date < MIN_DATE_OF_BIRTH || data.date > Date.now()) return;
+
+  return data;
+}
+
 export class OxPlayer extends ClassInterface {
   source: number | string;
   userId: number;
@@ -519,8 +543,12 @@ export class OxPlayer extends ClassInterface {
   }
 
   /** Registers a new character for the player. */
-  async createCharacter(data: NewCharacter) {
+  async createCharacter(input: NewCharacter) {
     if (this.charId || this.#characters.length >= CHARACTER_SLOTS) return;
+
+    const data = ParseNewCharacter(input);
+
+    if (!data) return console.warn(`Failed to create character for OxPlayer<${this.userId}> (invalid character data)`);
 
     const stateId = await this.#generateStateId();
     const phoneNumber = await GeneratePhoneNumber();
