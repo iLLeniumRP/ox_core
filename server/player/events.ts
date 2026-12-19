@@ -108,8 +108,8 @@ onClientCallback('ox:setActiveGroup', (playerId, groupName: string) => {
   return player.setActiveGroup(groupName);
 });
 
-onClientCallback('ox:getLicense', (playerId, licenseName: string, target?: number) => {
-  const player = OxPlayer.get(target || playerId);
+onClientCallback('ox:getLicense', (playerId, licenseName: string) => {
+  const player = OxPlayer.get(playerId);
 
   if (player) return licenseName ? player.getLicense(licenseName) : player.getLicenses();
 });
