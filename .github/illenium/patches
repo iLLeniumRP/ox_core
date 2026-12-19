@@ -8,3 +8,4 @@ fix/clear-metadata-on-logout
 fix/validate-new-character
 fix/nearest-hospital
 fix/build-exit-code
+fix/server-character-select
