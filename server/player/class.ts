@@ -628,7 +628,7 @@ export class OxPlayer extends ClassInterface {
     const characterSlot =
       typeof data === 'object' ? await this.createCharacter(data) : this.#getCharacterSlotFromId(data);
 
-    if (characterSlot == null) return;
+    if (characterSlot == null || characterSlot < 0) return;
 
     const character = this.#characters[characterSlot];
 
