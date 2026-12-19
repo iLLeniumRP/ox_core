@@ -33,6 +33,12 @@ export interface PlayerMetadata {
   activeGroup?: string;
 }
 
+/** A metadata value saved with the character (`OxPlayer.set` with `persist`). */
+export interface PersistedMetadata {
+  value: unknown;
+  replicated: boolean;
+}
+
 export interface CharacterLicense {
   issued: number;
   suspended?: [number, number];
