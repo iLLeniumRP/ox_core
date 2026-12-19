@@ -530,6 +530,8 @@ export class OxPlayer extends ClassInterface {
 
     if (save) await this.save();
 
+    this.#metadata = {};
+
     if (dropped) return;
 
     delete OxPlayer.keys.charId[this.charId];
