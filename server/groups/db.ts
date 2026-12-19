@@ -23,6 +23,7 @@ export function SelectGroups() {
 }
 
 
+/** Inserts a group and its grades in one transaction; an error rolls it back when the connection is disposed. */
 export async function InsertGroup({ name, label, type, colour, hasAccount, grades, accountRoles }: DbGroup) {
   await using conn = await GetConnection();
   await conn.beginTransaction();
@@ -32,16 +33,24 @@ export async function InsertGroup({ name, label, type, colour, hasAccount, grade
     [name, label, type, colour, hasAccount],
   );
 
-  if (!insertedGroup) return true;
+  if (!insertedGroup) {
+    await conn.commit();
+    return true;
+  }
 
-  const insertedGrades = (await conn.batch(
+  // The connector returns one aggregated result by default, or one result per row with `fullResult`.
+  const insertedGrades: UpsertResult | UpsertResult[] = await conn.batch(
     'INSERT INTO `ox_group_grades` (`group`, `grade`, `label`, `accountRole`) VALUES (?, ?, ?, ?)',
     grades.map((gradeLabel, index) => [name, index + 1, gradeLabel, accountRoles[index + 1]]),
-  )) as UpsertResult[];
+  );
 
   await conn.commit();
 
-  return insertedGrades.reduce((acc, curr) => acc + curr.affectedRows, 0) > 0;
+  const affectedRows = Array.isArray(insertedGrades)
+    ? insertedGrades.reduce((acc, curr) => acc + curr.affectedRows, 0)
+    : insertedGrades.affectedRows;
+
+  return affectedRows > 0;
 }
 
 export function RemoveGroup(groupName: string) {
