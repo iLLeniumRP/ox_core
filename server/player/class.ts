@@ -145,6 +145,15 @@ export class OxPlayer extends ClassInterface {
     }
   }
 
+  /** Applies status ticks to all players with an active character. */
+  static tickStatuses() {
+    for (const id in this.members) {
+      const player = this.members[id];
+
+      if (player.charId) player.#tickStatuses();
+    }
+  }
+
   constructor(source: number) {
     super();
     this.source = source;
@@ -360,6 +369,21 @@ export class OxPlayer extends ClassInterface {
     this.emit('ox:setPlayerStatus', statusName, newValue);
 
     return true;
+  }
+
+  /** Applies each status's onTick to the active character and sends the new values to the client. */
+  #tickStatuses() {
+    for (const statusName in Statuses) {
+      const onTick = Statuses[statusName].onTick;
+      const value = this.#statuses[statusName];
+
+      if (!onTick || value === undefined) continue;
+
+      const newValue = value + onTick;
+      this.#statuses[statusName] = newValue < 0 ? 0 : newValue > 100 ? 100 : Number.parseFloat(newValue.toPrecision(8));
+    }
+
+    this.emit('ox:updateStatuses', this.#statuses);
   }
 
   getLicense(licenseName: string) {
