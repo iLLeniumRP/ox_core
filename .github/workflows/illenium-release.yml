@@ -41,9 +41,10 @@ jobs:
 
       - name: Write release notes
         run: |
-          base=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -v -- '-illenium' | head -n1)
+          base=$(git merge-base HEAD origin/upstream/main)
+          release=$(git tag --merged HEAD --list 'v[0-9]*' --sort=-v:refname | grep -v -- '-illenium' | head -n1)
           {
-            echo "ox_core \`$base\` (upstream overextended/ox_core) with the iLLeniumRP patch queue. See [PATCHES.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/PATCHES.md)."
+            echo "overextended/ox_core \`main\` at [\`${base:0:7}\`](https://github.com/overextended/ox_core/commit/$base) (newest release contained: \`$release\`) with the iLLeniumRP patch queue. See [PATCHES.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/PATCHES.md)."
             echo
             echo "Patches:"
             grep -v -e '^#' -e '^[[:space:]]*$' .github/illenium/patches | while read -r branch; do

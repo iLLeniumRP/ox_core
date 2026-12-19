@@ -1,6 +1,6 @@
 # fix(player): only the server can revive players
 
-Branch: `iLLeniumRP/ox_core:fix/server-revive`. Rebase onto `main` before opening the PR. It adds an API (`OxPlayer.revive`), so it also needs a docs PR (overextended/docs).
+Branch: `iLLeniumRP/ox_core:fix/server-revive`. Based on upstream `main` at `72bc1e1`; rebased automatically by the fork's sync job. It adds an API (`OxPlayer.revive`), so it also needs a docs PR (overextended/docs).
 
 ## Problem
 - `onNet('ox:playerRevived', () => Player(source).state.set('isDead', false, true))` (`server/player/events.ts:150`) lets any client clear its own death state at any time.
