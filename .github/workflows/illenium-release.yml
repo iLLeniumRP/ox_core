@@ -43,7 +43,7 @@ jobs:
         run: |
           base=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -v -- '-illenium' | head -n1)
           {
-            echo "ox_core \`$base\` (upstream overextended/ox_core) with the iLLeniumRP patch queue. See [PATCHES.md](PATCHES.md)."
+            echo "ox_core \`$base\` (upstream overextended/ox_core) with the iLLeniumRP patch queue. See [PATCHES.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/PATCHES.md)."
             echo
             echo "Patches:"
             grep -v -e '^#' -e '^[[:space:]]*$' .github/illenium/patches | while read -r branch; do
