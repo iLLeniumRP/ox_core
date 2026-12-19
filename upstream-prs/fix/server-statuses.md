@@ -1,6 +1,6 @@
 # fix(player): tick statuses on the server
 
-Branch: `iLLeniumRP/ox_core:fix/server-statuses`. Rebase onto `main` before opening the PR.
+Branch: `iLLeniumRP/ox_core:fix/server-statuses`. Based on upstream `main` at `72bc1e1`; rebased automatically by the fork's sync job.
 
 ## Problem
 Statuses are ticked on the client. Every second the client sends its whole status table with `ox:updateStatuses` (`client/player/status.ts:16`). The server applies any number it receives for a known status (`server/player/events.ts:104-117`). A modified client can therefore keep hunger and thirst at 0, or set stress to anything, forever. Server-side logic built on statuses cannot trust them.

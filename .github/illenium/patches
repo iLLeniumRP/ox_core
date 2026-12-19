@@ -1,10 +1,10 @@
-# Patch queue merged onto the upstream base tag, in this order, to build illenium/main.
+# Patch queue merged onto the upstream base commit, in this order, to build illenium/main.
 # One topic branch per line; see PATCHES.md. illenium/meta (fork tooling) is merged last and never rebased.
 fix/server-statuses
 fix/server-revive
 fix/own-licenses
 fix/inventory-trimplate-convar
-fix/persist-metadata
+fix/clear-metadata-on-logout
 fix/validate-new-character
 fix/nearest-hospital
 fix/build-exit-code

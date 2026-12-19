@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Upstream tag or branch to rebuild on (default: latest upstream release)"
+        description: "Upstream branch or tag to rebuild on (default: main)"
         required: false
   pull_request:
     types: [closed]
@@ -49,10 +49,9 @@ jobs:
       - name: Pick the upstream ref
         id: target
         env:
-          GH_TOKEN: ${{ github.token }}
           INPUT_REF: ${{ inputs.ref }}
         run: |
-          ref="${INPUT_REF:-$(gh release view --repo overextended/ox_core --json tagName -q .tagName)}"
+          ref="${INPUT_REF:-main}"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "name=${ref//\//-}" >> "$GITHUB_OUTPUT"
 

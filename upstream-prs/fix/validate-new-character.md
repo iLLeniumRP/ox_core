@@ -1,6 +1,6 @@
 # fix(player): validate new character data on the server
 
-Branch: `iLLeniumRP/ox_core:fix/validate-new-character`. Rebase onto `main` before opening the PR.
+Branch: `iLLeniumRP/ox_core:fix/validate-new-character`. Based on upstream `main` at `72bc1e1`; rebased automatically by the fork's sync job.
 
 ## Problem
 `createCharacter` inserts `firstName`, `lastName`, `gender` and `date` exactly as the client sent them through `ox:setActiveCharacter` (`server/player/db.ts:24-37`, `server/player/class.ts:522-549`). The date limits exist only in the client dialog (`client/spawn.ts`).
