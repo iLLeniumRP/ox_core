@@ -18,7 +18,7 @@ function exec(command) {
 if (!watch) {
   const tsc = await exec(`tsc --build ${watch ? "--watch --preserveWatchOutput" : ""} && tsc-alias`);
 
-  if (!tsc) process.exit(0);
+  if (!tsc) process.exit(1);
 }
 
 createBuilder(
