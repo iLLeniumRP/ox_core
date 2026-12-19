@@ -9,3 +9,5 @@ fix/validate-new-character
 fix/nearest-hospital
 fix/build-exit-code
 fix/server-character-select
+fix/create-group-batch-result
+fix/set-active-character-unknown-id
