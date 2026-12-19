@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS `characters`
   `armour`      TINYINT UNSIGNED                                         NULL,
   `statuses`    LONGTEXT COLLATE utf8mb4_bin DEFAULT JSON_OBJECT()       NOT NULL
       CHECK (JSON_VALID(`statuses`)),
+  `metadata`    LONGTEXT COLLATE utf8mb4_bin DEFAULT JSON_OBJECT()       NOT NULL
+      CHECK (JSON_VALID(`metadata`)),
   `deleted`     DATE                                                     NULL,
   CONSTRAINT `characters_stateId_unique`
       UNIQUE (`stateId`),

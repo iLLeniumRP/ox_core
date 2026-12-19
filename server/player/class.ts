@@ -25,7 +25,16 @@ import {
   SetActiveGroup,
 } from 'groups/db';
 import { PayAccountInvoice } from 'accounts';
-import type { Character, Dict, NewCharacter, PlayerMetadata, OxGroup, CharacterLicense, BanDetails } from 'types';
+import type {
+  Character,
+  Dict,
+  NewCharacter,
+  PlayerMetadata,
+  OxGroup,
+  CharacterLicense,
+  BanDetails,
+  PersistedMetadata,
+} from 'types';
 import { GetGroupPermissions } from '../../common';
 import { Licenses } from './license';
 import { CHARACTER_SLOTS } from 'config';
@@ -41,6 +50,8 @@ export class OxPlayer extends ClassInterface {
   ped: number = 0;
   #characters: Character[];
   #metadata: Dict<any>;
+  /** Metadata keys saved with the character, and whether they are replicated to the client. */
+  #persistedMetadata: Dict<boolean>;
   #statuses: Dict<number>;
   #groups: Dict<number>;
   #licenses: Dict<CharacterLicense>;
@@ -160,6 +171,7 @@ export class OxPlayer extends ClassInterface {
     this.source = source;
     this.#characters = [];
     this.#metadata = {};
+    this.#persistedMetadata = {};
     this.#statuses = {};
     this.#groups = {};
     this.#licenses = {};
@@ -170,14 +182,22 @@ export class OxPlayer extends ClassInterface {
     emitNet(eventName, this.source, ...args);
   }
 
-  /** Stores a value in the active character's metadata. */
+  /**
+   * Stores a value in the active character's metadata, optionally replicating it to the client.
+   * When `persist` is true the key is saved with the character and restored on load; it stays persisted until it is
+   * set to null or undefined. Persisted values must be JSON-serialisable.
+   */
   set<K extends string>(
     key: K | keyof PlayerMetadata,
     value: K extends keyof PlayerMetadata ? PlayerMetadata[K] : any,
     replicated?: boolean,
+    persist?: boolean,
   ): void;
-  set(key: string, value: any, replicated?: boolean) {
+  set(key: string, value: any, replicated?: boolean, persist?: boolean) {
     this.#metadata[key] = value;
+
+    if (value == null) delete this.#persistedMetadata[key];
+    else if (persist || key in this.#persistedMetadata) this.#persistedMetadata[key] = !!replicated;
 
     if (replicated) this.emit('ox:setPlayerData', key, value);
   }
@@ -455,8 +475,19 @@ export class OxPlayer extends ClassInterface {
       GetEntityHealth(this.ped),
       GetPedArmour(this.ped),
       JSON.stringify(this.#statuses || {}),
+      JSON.stringify(this.#getPersistedMetadata()),
       this.charId,
     ];
+  }
+
+  /** Returns the metadata saved with the character. */
+  #getPersistedMetadata() {
+    const metadata: Dict<PersistedMetadata> = {};
+
+    for (const key in this.#persistedMetadata)
+      metadata[key] = { value: this.#metadata[key], replicated: this.#persistedMetadata[key] };
+
+    return metadata;
   }
 
   /** Adds the active character to the group and sets permissions. */
@@ -529,6 +560,9 @@ export class OxPlayer extends ClassInterface {
     emit('ox:playerLogout', this.source, this.userId, this.charId);
 
     if (save) await this.save();
+
+    this.#metadata = {};
+    this.#persistedMetadata = {};
 
     if (dropped) return;
 
@@ -626,6 +660,11 @@ export class OxPlayer extends ClassInterface {
     for (const name in Statuses) this.setStatus(name, statuses[name]);
 
     this.emit('ox:setActiveCharacter', character, this.#groups);
+
+    for (const key in metadata.metadata) {
+      const { value, replicated } = metadata.metadata[key];
+      this.set(key, value, replicated, true);
+    }
 
     // Values stored in metadata and synced to client.
     this.set('name', `${character.firstName} ${character.lastName}`, true);
