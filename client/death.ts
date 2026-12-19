@@ -35,7 +35,7 @@ async function ClearDeath(tickId: number, bleedOut: boolean) {
 
   if (bleedOut) {
     const coords = Vector3.fromArray(GetEntityCoords(cache.ped, true));
-    let distance = 1000;
+    let distance = Number.POSITIVE_INFINITY;
     const hospital = hospitals.reduce((closest, hospital) => {
       const hospitalDistance = coords.distance(hospital);
 
@@ -43,7 +43,7 @@ async function ClearDeath(tickId: number, bleedOut: boolean) {
 
       distance = hospitalDistance;
       return hospital;
-    });
+    }, hospitals[0]);
 
     DoScreenFadeOut(500);
     RequestCollisionAtCoord(hospital.x, hospital.y, hospital.z);
