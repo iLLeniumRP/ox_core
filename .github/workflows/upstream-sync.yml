@@ -1,0 +1,93 @@
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Upstream tag or branch to rebuild on (default: latest upstream release)"
+        required: false
+  pull_request:
+    types: [closed]
+    branches: [illenium/main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# The default token cannot open pull requests while the organisation disallows it ("Allow GitHub Actions to
+# create and approve pull requests"), and cannot push commits that change workflow files. Set the SYNC_TOKEN
+# secret (fine-grained PAT with contents, pull requests and workflows write on this repository) to cover both.
+jobs:
+  sync:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: illenium/main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/overextended/ox_core.git
+
+      - name: Mirror upstream main and tags
+        run: |
+          git fetch --quiet upstream main --tags
+          git push --quiet origin refs/remotes/upstream/main:refs/heads/upstream/main
+          git push --quiet origin --tags
+
+      - name: Pick the upstream ref
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref="${INPUT_REF:-$(gh release view --repo overextended/ox_core --json tagName -q .tagName)}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "name=${ref//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the patch queue
+        run: bash .github/illenium/sync.sh "${{ steps.target.outputs.ref }}" --push
+
+      - name: Open or update the pull request
+        if: hashFiles('sync-report.md') != ''
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          BRANCH: sync/${{ steps.target.outputs.name }}
+          REF: ${{ steps.target.outputs.ref }}
+        run: |
+          if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = OPEN ]; then
+            gh pr edit "$BRANCH" --body-file sync-report.md
+          else
+            gh pr create --base illenium/main --head "$BRANCH" --title "Rebuild on upstream $REF" --body-file sync-report.md
+          fi
+
+  promote:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged && startsWith(github.head_ref, 'sync/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Move topic branches to their rebased versions
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          name="${HEAD_REF#sync/}"
+          for ref in $(git for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/rebased/$name/"); do
+            git push --quiet --force origin "refs/remotes/origin/$ref:refs/heads/${ref#rebased/$name/}"
+            git push --quiet origin --delete "$ref"
+          done
+          git push --quiet origin --delete "$HEAD_REF"
