@@ -29,6 +29,8 @@ async function LoadStatuses() {
 
 setImmediate(LoadStatuses);
 
+setInterval(() => OxPlayer.tickStatuses(), 1000);
+
 addCommand('reloadstatuses', LoadStatuses, {
   help: 'Reload statuses from the database.',
   restricted: 'group.admin',
