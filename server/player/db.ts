@@ -1,4 +1,4 @@
-import type { Character, Dict, OxStatus, CharacterLicense, OxLicense, BanDetails, PersistedMetadata } from 'types';
+import type { Character, Dict, OxStatus, CharacterLicense, OxLicense, BanDetails } from 'types';
 import { CHARACTER_SLOTS } from '../../common/config';
 import { db } from '../db';
 import { OxPlayer } from './class';
@@ -45,7 +45,7 @@ export function GetCharacters(userId: number) {
 
 export function SaveCharacterData(values: any[] | any[][], batch?: boolean) {
   const query =
-    'UPDATE characters SET x = ?, y = ?, z = ?, heading = ?, isDead = ?, lastPlayed = CURRENT_TIMESTAMP(), health = ?, armour = ?, statuses = ?, metadata = ? WHERE charId = ?';
+    'UPDATE characters SET x = ?, y = ?, z = ?, heading = ?, isDead = ?, lastPlayed = CURRENT_TIMESTAMP(), health = ?, armour = ?, statuses = ? WHERE charId = ?';
 
   return batch ? db.batch(query, values) : db.update(query, values);
 }
@@ -63,9 +63,8 @@ export function GetCharacterMetadata(charId: number) {
     health: number;
     armour: number;
     statuses: Dict<number>;
-    metadata: Dict<PersistedMetadata>;
   }>(
-    'SELECT isDead, gender, DATE_FORMAT(dateOfBirth, "%d/%m/%Y") AS dateOfBirth, phoneNumber, health, armour, statuses, metadata FROM characters WHERE charId = ?',
+    'SELECT isDead, gender, DATE_FORMAT(dateOfBirth, "%d/%m/%Y") AS dateOfBirth, phoneNumber, health, armour, statuses FROM characters WHERE charId = ?',
     [charId],
   );
 }
@@ -162,7 +161,7 @@ export async function BanUser(userId: number, reason?: string, hours?: number) {
 
   if (playerId) {
     const banned_at = Date.now();
-    const unban_at = banned_at + (hours ? hours * 60 * 60 * 1000 : 0);
+    const unban_at = hours ? banned_at + hours * 60 * 60 * 1000 : undefined;
 
     DropPlayer(playerId, OxPlayer.formatBanReason({ userId, banned_at, unban_at, reason }));
   }

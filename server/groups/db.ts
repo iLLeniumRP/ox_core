@@ -7,7 +7,10 @@ export function SelectGroups() {
     SELECT 
       ox_groups.*,
       JSON_OBJECTAGG(ox_group_grades.grade, ox_group_grades.accountRole) AS accountRoles,
-      JSON_ARRAYAGG(ox_group_grades.label ORDER BY ox_group_grades.grade) AS grades
+      JSON_ARRAYAGG(
+        CONVERT(ox_group_grades.label USING utf8mb4)
+        ORDER BY ox_group_grades.grade
+      ) AS grades
     FROM 
         ox_groups
     JOIN 
@@ -19,8 +22,9 @@ export function SelectGroups() {
   `);
 }
 
+
 export async function InsertGroup({ name, label, type, colour, hasAccount, grades, accountRoles }: DbGroup) {
-  using conn = await GetConnection();
+  await using conn = await GetConnection();
   await conn.beginTransaction();
 
   const insertedGroup = await conn.update(
@@ -34,6 +38,8 @@ export async function InsertGroup({ name, label, type, colour, hasAccount, grade
     'INSERT INTO `ox_group_grades` (`group`, `grade`, `label`, `accountRole`) VALUES (?, ?, ?, ?)',
     grades.map((gradeLabel, index) => [name, index + 1, gradeLabel, accountRoles[index + 1]]),
   )) as UpsertResult[];
+
+  await conn.commit();
 
   return insertedGrades.reduce((acc, curr) => acc + curr.affectedRows, 0) > 0;
 }
