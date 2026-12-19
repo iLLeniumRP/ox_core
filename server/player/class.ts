@@ -15,6 +15,7 @@ import { getRandomChar, getRandomInt } from '@overextended/ox_lib';
 import { GetGroup, GetGroupsByType } from 'groups';
 import { GeneratePhoneNumber } from 'bridge/npwd';
 import { Statuses } from './status';
+import { RevivePlayer } from './death';
 import { addPrincipal, removePrincipal } from '@overextended/ox_lib/server';
 import {
   AddCharacterGroup,
@@ -321,6 +322,15 @@ export class OxPlayer extends ClassInterface {
     }
 
     return false;
+  }
+
+  /** Clears the active character's death state. With the built-in death system the player gets up where they are. */
+  revive() {
+    if (!this.charId) return false;
+
+    RevivePlayer(+this.source);
+
+    return true;
   }
 
   /** Sets the value of a status. */
