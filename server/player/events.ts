@@ -7,6 +7,7 @@ import { CreateNewAccount } from 'accounts/db';
 import type { Dict, NewCharacter, OxStatus } from 'types';
 import { CREATE_DEFAULT_ACCOUNT } from 'config';
 import './license';
+import { CLIENT_CHARACTER_SELECT } from 'config';
 
 const playerLoadEvents: Dict<Function> = {};
 const playerLogoutEvents: Function[] = [];
@@ -79,7 +80,27 @@ on('onResourceStop', (resource: string) => {
   }
 });
 
+const ignoredCharacterSelect = new Set<number>();
+
+/** With `ox:clientCharacterSelect 0` characters are selected, created and deleted by server resources only. */
+function IgnoreClientCharacterSelect(playerId: number, event: string) {
+  if (CLIENT_CHARACTER_SELECT) return false;
+
+  if (!ignoredCharacterSelect.has(playerId)) {
+    ignoredCharacterSelect.add(playerId);
+    console.warn(
+      `Ignored ${event} from player ${playerId} (ox:clientCharacterSelect is 0); further requests are dropped.`,
+    );
+  }
+
+  return true;
+}
+
+on('playerDropped', () => ignoredCharacterSelect.delete(source));
+
 onNet('ox:setActiveCharacter', async (data: number | NewCharacter) => {
+  if (IgnoreClientCharacterSelect(source, 'ox:setActiveCharacter')) return;
+
   const player = OxPlayer.get(source);
 
   if (!player) return;
@@ -88,6 +109,8 @@ onNet('ox:setActiveCharacter', async (data: number | NewCharacter) => {
 });
 
 onClientCallback('ox:deleteCharacter', async (playerId, charId: number) => {
+  if (IgnoreClientCharacterSelect(playerId, 'ox:deleteCharacter')) return;
+
   const player = OxPlayer.get(playerId);
 
   if (!player) return;
