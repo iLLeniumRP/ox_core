@@ -3,7 +3,7 @@
 This fork is [overextended/ox_core](https://github.com/overextended/ox_core) plus a queue of patches.
 
 - Upstream base: overextended/ox_core `main` at `72bc1e1` (package version 1.5.14)
-- Current release: **`v1.5.14-illenium.2.g72bc1e1`**
+- Current release: **`v1.5.14-illenium.3.g72bc1e1`**
 
 The queue tracks upstream `main`, including commits that upstream has not released yet.
 
@@ -71,4 +71,6 @@ Evidence lines refer to upstream `main` at `72bc1e1` (unchanged from `v1.5.14` f
 | `fix/validate-new-character` | `server/player/class.ts` | New character data is checked on the server: trimmed names of 1-50 characters, gender of 1-10 characters, date of birth between 1900-01-01 and now. Invalid data is rejected with a warning. | Client input went straight into the INSERT: `server/player/db.ts:24-37`, `server/player/class.ts:522-549` | none (PR drafted) | Upstream validates character creation. |
 | `fix/nearest-hospital` | `client/death.ts` | Bleed-out respawns at the nearest hospital. | The reduce had no initial value and started at 1000 units, so it skipped hospital 0 and could pick a farther one: `client/death.ts:37-46` | none (PR drafted) | Upstream fixes the reduce. |
 | `fix/build-exit-code` | `build.js` | `bun run build` exits with 1 when type checking fails. | `process.exit(0)` on a tsc failure: `build.js:21` | none (PR drafted) | Upstream exits non-zero. |
+| `fix/create-group-batch-result` | `server/groups/db.ts` | `InsertGroup` accepts both connector result shapes from `batch()` (one aggregated result, or an array with `fullResult`). It also commits when the group already exists. `CreateGroup` now completes: the group is in memory, in GlobalState, has ACE principals and, with `hasAccount`, its account. | mariadb 3.5 `batch()` returns a single `UpsertResult`, so `insertedGrades.reduce` threw after the rows were committed. The group then stayed half-created until restart: `server/groups/db.ts:37-44` | none (PR drafted) | Upstream handles the aggregated result. |
+| `fix/set-active-character-unknown-id` | `server/player/class.ts` | `setActiveCharacter` returns early for a charId the player does not own. | Slot `-1` passed the `== null` check. The method cleared the character list, then threw: `server/player/class.ts:567` | none (PR drafted) | Upstream guards the slot. |
 | `fix/server-character-select` | `server/config.ts`, `server/player/events.ts` | New replicated convar `ox:clientCharacterSelect`, default 1 (upstream behaviour). At 0, the client `ox:setActiveCharacter` net event and `ox:deleteCharacter` callback are ignored, with one warning per player. Server-side `createCharacter`, `setActiveCharacter`, `deleteCharacter` and `logout` are unchanged. | With `ox:characterSelect 0` a server resource owns character selection, but clients could still create, select or delete characters directly, bypassing its rules and slot limits: `server/player/events.ts:82-96` | none (PR drafted) | Upstream lets a server-side character resource close the client entry points. |
