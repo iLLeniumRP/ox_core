@@ -36,14 +36,15 @@ async function loadPlayer(playerId: number) {
     const tokens = getPlayerTokens(playerId);
     await UpdateUserTokens(userId, tokens);
 
-    const ban = await IsUserBanned(userId);
+    const identifiers = GetIdentifiers(playerId);
+    const ban = await IsUserBanned(userId, tokens, identifiers);
 
     if (ban) {
       return OxPlayer.formatBanReason(ban);
     }
 
     player.username = GetPlayerName(player.source as string);
-    player.userId = userId ? userId : await CreateUser(player.username, GetIdentifiers(playerId));
+    player.userId = userId ? userId : await CreateUser(player.username, identifiers);
     player.identifier = identifier;
 
     DEV: console.info(`Loaded player data for OxPlayer<${player.userId}>`);
