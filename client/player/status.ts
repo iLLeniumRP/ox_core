@@ -1,25 +1,9 @@
-import { OxPlayer, Statuses } from 'player';
+import { OxPlayer } from 'player';
+import { netEvent } from 'utils';
+import type { Dict } from 'types';
 
-function UpdateStatuses() {
-  for (const name in Statuses) {
-    const status = Statuses[name];
+netEvent('ox:updateStatuses', (statuses: Dict<number>) => {
+  for (const name in statuses) OxPlayer.setStatus(name, statuses[name]);
 
-    if (!status?.onTick) continue;
-
-    const curValue = OxPlayer.getStatus(name) ?? status.default;
-    const newValue = curValue + status.onTick;
-
-    OxPlayer.setStatus(name, newValue < 0 ? 0 : newValue > 100 ? 100 : Number.parseFloat(newValue.toPrecision(8)));
-  }
-
-  emit('ox:statusTick', OxPlayer.getStatuses());
-  emitNet('ox:updateStatuses', OxPlayer.getStatuses());
-}
-
-on('ox:playerLoaded', () => {
-  const id: CitizenTimer = setInterval(() => {
-    if (!OxPlayer.isLoaded) return clearInterval(id);
-
-    UpdateStatuses();
-  }, 1000);
+  if (OxPlayer.isLoaded) emit('ox:statusTick', OxPlayer.getStatuses());
 });
