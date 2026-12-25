@@ -12,3 +12,5 @@ fix/server-character-select
 fix/create-group-batch-result
 fix/set-active-character-unknown-id
 fix/ban-evasion
+feat/account-notes
+fix/character-load-and-logout

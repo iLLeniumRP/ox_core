@@ -3,7 +3,7 @@
 This fork is [overextended/ox_core](https://github.com/overextended/ox_core) plus a queue of patches.
 
 - Upstream base: overextended/ox_core `main` at `72bc1e1` (package version 1.5.14)
-- Current release: **`v1.5.14-illenium.4.g72bc1e1`**
+- Current release: **`v1.5.14-illenium.5.g72bc1e1`**
 
 The queue tracks upstream `main`, including commits that upstream has not released yet.
 
@@ -12,7 +12,7 @@ The queue tracks upstream `main`, including commits that upstream has not releas
 | Branch | Contents |
 | --- | --- |
 | `upstream/main` | Mirror of overextended/ox_core `main`. Updated by the Upstream sync workflow. Never commit to it. |
-| `fix/*` | One topic branch per patch, based on the upstream base commit, with a single upstream-ready commit. |
+| `fix/*`, `feat/*` | One topic branch per patch, based on the upstream base commit, with a single upstream-ready commit. A patch that changes the lines of earlier ones starts from their commits (its row says so). |
 | `illenium/meta` | Fork tooling only: this file, `.github/illenium/`, the illenium workflows and `upstream-prs/`. It adds files and changes nothing upstream, so it is merged as-is and never rebased. |
 | `illenium/main` | Default branch. The upstream base commit, then each patch merged in the order of `.github/illenium/patches`, then `illenium/meta`. Built only by merging: never commit a fix here directly. |
 | `sync/<ref>`, `rebased/<ref>/<branch>` | Short-lived branches created by the Upstream sync workflow. |
@@ -75,3 +75,5 @@ Evidence lines refer to upstream `main` at `72bc1e1` (unchanged from `v1.5.14` f
 | `fix/set-active-character-unknown-id` | `server/player/class.ts` | `setActiveCharacter` returns early for a charId the player does not own. | Slot `-1` passed the `== null` check. The method cleared the character list, then threw: `server/player/class.ts:567` | none (PR drafted) | Upstream guards the slot. |
 | `fix/server-character-select` | `server/config.ts`, `server/player/events.ts` | New replicated convar `ox:clientCharacterSelect`, default 1 (upstream behaviour). At 0, the client `ox:setActiveCharacter` net event and `ox:deleteCharacter` callback are ignored, with one warning per player. Server-side `createCharacter`, `setActiveCharacter`, `deleteCharacter` and `logout` are unchanged. | With `ox:characterSelect 0` a server resource owns character selection, but clients could still create, select or delete characters directly, bypassing its rules and slot limits: `server/player/events.ts:82-96` | none (PR drafted) | Upstream lets a server-side character resource close the client entry points. |
 | `fix/ban-evasion` | `server/player/{db,loading}.ts` | `IsUserBanned(userId, tokens?, identifiers?)`: a ban also applies when a banned user shares one of the connecting player's hardware tokens or its discord/fivem/steam identifier. A match through another user is logged on the server. Expired bans that match are removed, and only those rows are deleted. `BanUser` is an upsert, so re-banning or extending replaces the ban. A ban without hours stores `unban_at` NULL (permanent). | The check only looked at the connecting user (via an inner join on `user_tokens`), so a new license got in. Users without tokens were never banned. Re-banning threw a duplicate key error. `server/player/db.ts:126-170`, `server/player/loading.ts:36-43` | none (PR drafted; security fix) | Upstream matches bans across users and upserts bans. |
+| `feat/account-notes` | `server/accounts/class.ts` | `addBalance` and `removeBalance` accept `note`, stored in `accounts_transactions.note` in the same transaction as the balance. | illenium-economy marks every step of a payment with it: after a crash the note tells whether the money moved. Transfers had a note already. | none (PR drafted) | Upstream takes a note there. |
+| `fix/character-load-and-logout` (on the commits of `fix/clear-metadata-on-logout` and `fix/set-active-character-unknown-id`); test `.github/illenium/tests/player.test.ts` | `server/player/class.ts` | `setActiveCharacter` sets `charId` once the character is read, for a player who is still there; a second choice meanwhile is ignored. `logout` goes on after a failed save, emits `ox:playerLogout` once, and clears licences and statuses. The character list is read again until the database answers. `saveAll(reason)` emits `ox:playerLogout` before the kick. | A failed query left the player with a `charId` and no character; a drop while loading saved empty statuses; the next character inherited licences and statuses; the kick of `saveAll` told other resources nothing: `server/player/class.ts:490-506`, `:560-590` | none (PR drafted) | Upstream loads and logs out this way. |
