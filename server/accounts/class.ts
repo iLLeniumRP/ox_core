@@ -19,6 +19,8 @@ import { CanPerformAction } from './roles';
 interface UpdateAccountBalance {
   amount: number;
   message?: string;
+  /** Stored with the transaction; not shown to players. */
+  note?: string;
 }
 
 interface RemoveAccountBalance extends UpdateAccountBalance {
@@ -85,15 +87,15 @@ export class OxAccount extends ClassInterface {
   /**
    * Add funds to the account.
    */
-  async addBalance({ amount, message }: UpdateAccountBalance) {
-    return UpdateBalance(this.accountId, amount, 'add', false, message);
+  async addBalance({ amount, message, note }: UpdateAccountBalance) {
+    return UpdateBalance(this.accountId, amount, 'add', false, message, note);
   }
 
   /**
    * Remove funds from the account.
    */
-  async removeBalance({ amount, overdraw = false, message }: RemoveAccountBalance) {
-    return UpdateBalance(this.accountId, amount, 'remove', overdraw, message);
+  async removeBalance({ amount, overdraw = false, message, note }: RemoveAccountBalance) {
+    return UpdateBalance(this.accountId, amount, 'remove', overdraw, message, note);
   }
 
   /**
