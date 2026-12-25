@@ -11,7 +11,7 @@ import {
   SaveCharacterData,
   UpdateCharacterLicense,
 } from './db';
-import { getRandomChar, getRandomInt } from '@overextended/ox_lib';
+import { getRandomChar, getRandomInt, sleep } from '@overextended/ox_lib';
 import { GetGroup, GetGroupsByType } from 'groups';
 import { GeneratePhoneNumber } from 'bridge/npwd';
 import { Statuses } from './status';
@@ -68,6 +68,10 @@ export class OxPlayer extends ClassInterface {
   #statuses: Dict<number>;
   #groups: Dict<number>;
   #licenses: Dict<CharacterLicense>;
+  /** A character is being loaded: `charId` is set once everything about it is known. */
+  #loading = false;
+  /** The active character is being logged out. */
+  #leaving = false;
 
   protected static members: Dict<OxPlayer> = {};
   protected static keys: Dict<Dict<OxPlayer>> = {
@@ -157,6 +161,8 @@ export class OxPlayer extends ClassInterface {
       }
 
       if (kickWithReason) {
+        if (player.charId) emit('ox:playerLogout', player.source, player.userId, player.charId);
+
         delete player.charId;
         DropPlayer(player.source as string, kickWithReason);
       }
@@ -534,10 +540,22 @@ export class OxPlayer extends ClassInterface {
     this.emit('ox:startCharacterSelect', this.userId, await this.#getCharacters());
   }
 
-  /** Returns an array of all characters owned by the player, excluding soft-deleted characters. */
+  /**
+   * Returns an array of all characters owned by the player, excluding soft-deleted characters. Without it there is no
+   * character selection, so it is read again until the database answers or the player left.
+   */
   async #getCharacters() {
-    this.#characters = await GetCharacters(this.userId);
-    return this.#characters;
+    while (true) {
+      try {
+        this.#characters = await GetCharacters(this.userId);
+        return this.#characters;
+      } catch (e) {
+        if (OxPlayer.get(this.source) !== this) return [];
+
+        console.error(`Failed to read the characters of OxPlayer<${this.userId}>, trying again: ${e}`);
+        await sleep(2000);
+      }
+    }
   }
 
   /**
@@ -546,17 +564,28 @@ export class OxPlayer extends ClassInterface {
    * @param save If character data should be saved to the database (defaults to true).
    */
   async logout(save = true, dropped = false) {
-    if (!this.charId) return;
+    if (!this.charId || this.#leaving) return;
+
+    this.#leaving = true;
 
     for (const name in this.#groups) this.#removeGroup(name, this.#groups[name], true);
 
     emit('ox:playerLogout', this.source, this.userId, this.charId);
 
-    if (save) await this.save();
+    try {
+      if (save) await this.save();
+    } catch (e) {
+      // The character is gone for every resource by now: staying here would leave the player without any.
+      console.error(`Failed to save character ${this.charId} of OxPlayer<${this.userId}>: ${e}`);
+    }
 
     this.#metadata = {};
+    this.#statuses = {};
+    this.#licenses = {};
+    this.#leaving = false;
 
-    if (dropped) return;
+    // Also when they dropped while the character was saved.
+    if (dropped || OxPlayer.get(this.source) !== this) return;
 
     delete OxPlayer.keys.charId[this.charId];
     delete this.charId;
@@ -623,8 +652,18 @@ export class OxPlayer extends ClassInterface {
 
   /** Loads and sets the player's active character. */
   async setActiveCharacter(data: number | NewCharacter) {
-    if (this.charId) return;
+    if (this.charId || this.#loading) return;
 
+    this.#loading = true;
+
+    try {
+      return await this.#loadCharacter(data);
+    } finally {
+      this.#loading = false;
+    }
+  }
+
+  async #loadCharacter(data: number | NewCharacter) {
     const characterSlot =
       typeof data === 'object' ? await this.createCharacter(data) : this.#getCharacterSlotFromId(data);
 
@@ -632,20 +671,23 @@ export class OxPlayer extends ClassInterface {
 
     const character = this.#characters[characterSlot];
 
-    this.#characters.length = 0;
-    this.charId = character.charId;
-    this.stateId = character.stateId;
-    this.ped = GetPlayerPed(this.source as string);
-
     const metadata = await GetCharacterMetadata(character.charId);
 
     if (!metadata) return;
 
-    const statuses = metadata.statuses || this.#statuses;
+    const statuses = metadata.statuses || {};
     const { isDead, gender, dateOfBirth, phoneNumber, health, armour } = metadata;
-    const groups = await GetCharacterGroups(this.charId);
-    const licenses = await GetCharacterLicenses(this.charId);
+    const groups = await GetCharacterGroups(character.charId);
+    const licenses = await GetCharacterLicenses(character.charId);
     const activeGroup = groups.find((group) => group.isActive)?.name;
+
+    // They left while it was read.
+    if (OxPlayer.get(this.source) !== this) return;
+
+    this.#characters.length = 0;
+    this.charId = character.charId;
+    this.stateId = character.stateId;
+    this.ped = GetPlayerPed(this.source as string);
 
     character.health = isDead ? 0 : health;
     character.armour = armour;
@@ -698,7 +740,7 @@ export class OxPlayer extends ClassInterface {
   async deleteCharacter(charId: number) {
     const isActive = this.charId === charId;
 
-    if (this.charId && !isActive) return;
+    if ((this.charId && !isActive) || this.#loading) return;
 
     const characterSlot = isActive ? 0 : this.#getCharacterSlotFromId(charId);
 
