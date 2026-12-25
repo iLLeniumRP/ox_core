@@ -123,39 +123,77 @@ export async function UpdateUserTokens(userId: number, tokens: string[]) {
   await db.batch('INSERT IGNORE INTO user_tokens (userId, token) VALUES (?, ?)', parameters);
 }
 
-export async function IsUserBanned(userId: number): Promise<BanDetails | undefined> {
-  const banDetails = await db.query<BanDetails>(
-    `SELECT bu.reason, bu.banned_at, bu.unban_at, bu.userId, ut.token
-       FROM user_tokens ut
-       JOIN banned_users bu ON ut.userId = bu.userId
-       WHERE ut.userId = ?
-       GROUP BY bu.userId`,
-    [userId],
-  );
+/** Identifiers stored in `users` that also identify a banned player. */
+const banIdentifiers = ['discord', 'fivem', 'steam'] as const;
 
-  if (!banDetails?.[0]) return;
+/**
+ * Returns the active ban that applies to a connecting player: a ban on the user itself, or on another user that
+ * shares one of the player's hardware tokens or its discord/fivem/steam identifier. Expired bans that match are removed.
+ */
+export async function IsUserBanned(
+  userId: number,
+  tokens: string[] = [],
+  identifiers: Dict<string | undefined> = {},
+): Promise<BanDetails | undefined> {
+  const matchers: { reason: string; sql: string; params: unknown[] }[] = [
+    { reason: 'userId', sql: 'bu.userId = ?', params: [userId] },
+  ];
 
-  const currentDate = new Date();
-  const expiredBans = banDetails.filter((ban) => ban.unban_at && new Date(ban.unban_at) <= currentDate);
+  if (tokens.length > 0)
+    matchers.push({
+      reason: 'token',
+      sql: `EXISTS (SELECT 1 FROM user_tokens ut WHERE ut.userId = bu.userId AND ut.token IN (${tokens.map(() => '?').join(', ')}))`,
+      params: tokens,
+    });
 
-  if (expiredBans.length > 0) {
-    await db.query(`DELETE FROM banned_users WHERE userId IN (?)`, [expiredBans.map((ban) => ban.userId)]);
-    return;
+  for (const column of banIdentifiers) {
+    const value = identifiers[column];
+    if (value) matchers.push({ reason: column, sql: `u.${column} = ?`, params: [value] });
   }
 
-  return banDetails[0];
+  const bans = await db.query<BanDetails & { expired: number; [match: `match${number}`]: number }>(
+    `SELECT bu.userId, bu.reason, bu.banned_at, bu.unban_at,
+            (bu.unban_at IS NOT NULL AND bu.unban_at <= NOW()) AS expired,
+            ${matchers.map((matcher, index) => `(${matcher.sql}) AS match${index}`).join(', ')}
+       FROM banned_users bu
+       JOIN users u ON u.userId = bu.userId
+      WHERE ${matchers.map((matcher) => `(${matcher.sql})`).join(' OR ')}`,
+    [...matchers.flatMap((matcher) => matcher.params), ...matchers.flatMap((matcher) => matcher.params)],
+  );
+
+  const expired = bans.filter((ban) => ban.expired).map((ban) => ban.userId);
+
+  if (expired.length > 0)
+    await db.update(
+      `DELETE FROM banned_users WHERE userId IN (${expired.map(() => '?').join(', ')}) AND unban_at IS NOT NULL AND unban_at <= NOW()`,
+      expired,
+    );
+
+  const active = bans.filter((ban) => !ban.expired);
+  const ban = active.find((ban) => ban.userId === userId) ?? active[0];
+
+  if (!ban) return;
+
+  if (ban.userId !== userId) {
+    const reasons = matchers.filter((_, index) => ban[`match${index}`]).map((matcher) => matcher.reason);
+    console.warn(
+      `User ${userId || '(new)'} is covered by the ban on user ${ban.userId} (matched by ${reasons.join(', ')})`,
+    );
+  }
+
+  return { userId: ban.userId, reason: ban.reason, banned_at: ban.banned_at, unban_at: ban.unban_at };
 }
 
+/**
+ * Bans a user, or replaces their current ban. Without `hours` (or with 0) the ban is permanent (`unban_at` NULL).
+ */
 export async function BanUser(userId: number, reason?: string, hours?: number) {
-  const success = await db.update(
-    'INSERT INTO banned_users (userId, banned_at, unban_at, reason) VALUES (?, NOW(), DATE_ADD(NOW(), INTERVAL ? HOUR), ?)',
-    [userId, hours, reason],
+  await db.update(
+    `INSERT INTO banned_users (userId, banned_at, unban_at, reason)
+       VALUES (?, NOW(), ${hours ? 'DATE_ADD(NOW(), INTERVAL ? HOUR)' : 'NULL'}, ?)
+       ON DUPLICATE KEY UPDATE banned_at = VALUES(banned_at), unban_at = VALUES(unban_at), reason = VALUES(reason)`,
+    hours ? [userId, hours, reason] : [userId, reason],
   );
-
-  if (!success) {
-    console.error(`Failed to ban ${userId}`);
-    return false;
-  }
 
   const playerId = OxPlayer.getFromUserId(userId)?.source as string;
 
