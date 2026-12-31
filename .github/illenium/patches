@@ -14,3 +14,4 @@ fix/set-active-character-unknown-id
 fix/ban-evasion
 feat/account-notes
 fix/character-load-and-logout
+fix/save-interval
